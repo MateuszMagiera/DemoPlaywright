@@ -9,9 +9,10 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
-from pact import Verifier  # type: ignore[import]
+from pact import Verifier
 
 PACT_FILE = (
     Path(os.environ.get("PACT_DIR", Path(__file__).parents[2] / "pacts")) / "myapp-reqres.json"
@@ -37,18 +38,9 @@ class TestUserProviderVerification:
             "a DELETE request for user 2",
         }, "Pact is incomplete; run the entire consumer test module first."
 
-        verifier = Verifier(
-            provider="ReqRes",
-            provider_base_url=PROVIDER_BASE_URL,
-        )
-        log_dir = Path("reports/pact")
-        log_dir.mkdir(parents=True, exist_ok=True)
-        output, _ = verifier.verify_pacts(
-            str(PACT_FILE),
-            verbose=False,
-            log_dir=str(log_dir),
-        )
-        assert output == 0, (
-            f"Pact verification failed. ReqRes does not satisfy consumer contract.\n"
-            f"Pact file: {PACT_FILE}"
+        (
+            Verifier("ReqRes", host=urlparse(PROVIDER_BASE_URL).hostname)
+            .add_transport(url=PROVIDER_BASE_URL)
+            .add_source(PACT_FILE)
+            .verify()
         )

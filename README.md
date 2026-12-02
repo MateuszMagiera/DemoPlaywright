@@ -27,8 +27,8 @@ Installations are pinned by `requirements.lock`, including transitive dependenci
 the lock after changing `pyproject.toml`, install pip-tools and run
 `python -m pip install pip-tools`, then
 `python -m piptools compile --extra dev --generate-hashes pyproject.toml -o requirements.lock`.
-Pact is pinned to 2.3.3 because these examples use its legacy API. Its v3 migration remains
-future work. The Pact wheel provides platform-specific tooling; use a supported 64-bit platform.
+The Pact examples use the current Pact Python API and generate a V3 specification contract.
+The Pact FFI wheel provides platform-specific tooling; use a supported 64-bit platform.
 
 ## Run tests
 
