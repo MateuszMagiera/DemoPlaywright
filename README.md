@@ -94,8 +94,14 @@ Generated reports, logs, and pacts are not committed.
 The [test workflow](.github/workflows/tests.yml) runs quality checks, deterministic tests on
 Windows and Linux, a Pact consumer/provider sequence, the DemoQA browser suite, and live API
 tests as separate jobs. Reports are uploaded even when a test job fails. On successful pushes
-to `main` or `master`, the browser HTML report is deployed to GitHub Pages if Pages is
-configured for GitHub Actions. Live jobs can fail when their external targets are unavailable.
+to `main` or `master`, the browser suite's Allure report is deployed to GitHub Pages if Pages is
+configured for GitHub Actions. The pytest-html report remains available at `pytest-html/` under
+the Pages site. The published report covers only the latest successful browser run, not the
+other jobs or historical trends. Failed runs retain their diagnostics as workflow artifacts.
+Live jobs can fail when their external targets are unavailable.
+
+GitHub Pages is public for this repository. Allure results can include captured output and
+attachments, so do not publish secrets or sensitive test data in them.
 
 The [security workflow](.github/workflows/security.yml) runs Bandit and audits the installed
 dependency environment with pip-audit. Findings cause a failing step and are uploaded as

@@ -125,9 +125,20 @@ jobs:
         with:
           name: browser-reports
           path: ./reports
-      - run: |
-          mkdir site
-          cp reports/report.html site/index.html
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate Allure report
+        run: |
+          curl --fail --location --retry 3 \
+            https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/2.35.1/allure-commandline-2.35.1.tgz \
+            --output "$RUNNER_TEMP/allure.tgz"
+          tar -xzf "$RUNNER_TEMP/allure.tgz" -C "$RUNNER_TEMP"
+          compgen -G 'reports/allure-results/*-result.json' > /dev/null
+          "$RUNNER_TEMP/allure-2.35.1/bin/allure" generate reports/allure-results --clean -o site
+          mkdir -p site/pytest-html
+          cp reports/report.html site/pytest-html/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
