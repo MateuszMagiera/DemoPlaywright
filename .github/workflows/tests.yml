@@ -16,7 +16,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
       - run: ruff check .
       - run: mypy --no-warn-return-any src/
 
@@ -32,9 +33,13 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -r requirements-dev.txt
-      - run: playwright install --with-deps chromium
-      - run: pytest tests/api tests/test_framework.py tests/test_contract_validation.py tests/test_notifier.py -m "not live"
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-deps -e .
+      - run: python -m playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - run: python -m playwright install chromium
+        if: runner.os == 'Windows'
+      - run: pytest tests/api tests/contract/test_user_consumer.py tests/test_framework.py tests/test_contract_validation.py tests/test_notifier.py -m "not live"
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -42,106 +47,3 @@ jobs:
           name: offline-${{ matrix.os }}
           path: reports/
           if-no-files-found: warn
-
-  contract:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-      - run: python -m pip install -r requirements-dev.txt
-      - name: Generate consumer contract
-        run: pytest tests/contract/test_user_consumer.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: consumer-pact
-          path: pacts/myapp-reqres.json
-          if-no-files-found: error
-      - name: Verify live ReqRes provider
-        run: pytest tests/contract/test_user_provider.py
-      - name: Upload diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: contract-reports
-          path: reports/
-          if-no-files-found: warn
-
-  browser:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-      - run: python -m pip install -r requirements-dev.txt
-      - run: playwright install --with-deps chromium
-      - name: Run DemoQA browser suite
-        run: pytest tests/functional/
-      - name: Upload diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-reports
-          path: reports/
-          if-no-files-found: warn
-
-  live-api:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-      - run: python -m pip install -r requirements-dev.txt
-      - name: Run JSONPlaceholder integration tests
-        run: pytest tests/api -m live
-      - name: Upload diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-api-reports
-          path: reports/
-          if-no-files-found: warn
-
-  deploy-pages:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
-    needs: [quality, offline, contract, browser, live-api]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-      actions: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: browser-reports
-          path: ./reports
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Generate Allure report
-        run: |
-          curl --fail --location --retry 3 \
-            https://repo.maven.apache.org/maven2/io/qameta/allure/allure-commandline/2.35.1/allure-commandline-2.35.1.tgz \
-            --output "$RUNNER_TEMP/allure.tgz"
-          tar -xzf "$RUNNER_TEMP/allure.tgz" -C "$RUNNER_TEMP"
-          compgen -G 'reports/allure-results/*-result.json' > /dev/null
-          "$RUNNER_TEMP/allure-2.35.1/bin/allure" generate reports/allure-results --clean -o site
-          mkdir -p site/pytest-html
-          cp reports/report.html site/pytest-html/index.html
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./site
-      - id: deployment
-        uses: actions/deploy-pages@v4

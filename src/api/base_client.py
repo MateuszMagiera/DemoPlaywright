@@ -103,11 +103,13 @@ class ApiClient:
         max_retries: int = 3,
         retry_delay: float = 0.5,
         extra_headers: dict[str, str] | None = None,
+        retry_non_idempotent: bool = False,
     ) -> None:
         self.base_url = base_url
         self.timeout = timeout
         self.max_retries = max_retries
         self.retry_delay = retry_delay
+        self.retry_non_idempotent = retry_non_idempotent
         headers = {**self.DEFAULT_HEADERS, **(extra_headers or {})}
         self._client = httpx.AsyncClient(
             base_url=base_url,
@@ -158,8 +160,13 @@ class ApiClient:
         """Execute request with exponential back-off retry on transient errors."""
         last_exc: Exception | None = None
         url = f"{self.base_url}{path}"
+        normalized_method = method.upper()
+        retryable_methods = {"GET", "HEAD", "OPTIONS", "PUT", "DELETE"}
+        if self.retry_non_idempotent:
+            retryable_methods.update({"POST", "PATCH"})
+        max_attempts = self.max_retries if normalized_method in retryable_methods else 1
 
-        for attempt in range(1, self.max_retries + 1):
+        for attempt in range(1, max_attempts + 1):
             try:
                 logger.info("api_request | method=%s url=%s attempt=%s", method, url, attempt)
                 response = await self._client.request(method, path, **kwargs)
@@ -175,14 +182,14 @@ class ApiClient:
             except httpx.TimeoutException as exc:
                 last_exc = exc
                 logger.error("api_timeout | method=%s url=%s attempt=%s", method, url, attempt)
-                if attempt < self.max_retries:
-                    await asyncio.sleep(self.retry_delay * attempt)
+                if attempt < max_attempts:
+                    await asyncio.sleep(self.retry_delay * (2 ** (attempt - 1)))
 
             except httpx.RequestError as exc:
                 last_exc = exc
                 logger.error("api_request_error | method=%s url=%s error=%s", method, url, exc)
-                if attempt < self.max_retries:
-                    await asyncio.sleep(self.retry_delay * attempt)
+                if attempt < max_attempts:
+                    await asyncio.sleep(self.retry_delay * (2 ** (attempt - 1)))
 
         # All retries exhausted
         if isinstance(last_exc, httpx.TimeoutException):

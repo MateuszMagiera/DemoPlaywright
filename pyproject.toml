@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "demo-playwright"
 version = "0.1.0"
-description = "QA showcase: Playwright + Python + AI agents + security + performance"
+description = "QA automation showcase: Playwright, Python, API, and contract testing"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = []

@@ -124,6 +124,51 @@ class TestExternalServiceMocking:
         assert call_count == 3, f"Expected 3 attempts, got {call_count}"
         await client.stop()
 
+    @respx.mock
+    async def test_api_client_does_not_retry_post_by_default(self) -> None:
+        """A POST timeout is surfaced after one attempt to avoid duplicate side effects."""
+        call_count = 0
+
+        def timeout_side_effect(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            call_count += 1
+            raise httpx.TimeoutException("timeout", request=request)
+
+        respx.post("https://flaky.example.com/charges").mock(side_effect=timeout_side_effect)
+
+        async with ApiClient(
+            "https://flaky.example.com",
+            max_retries=3,
+            retry_delay=0.01,
+        ) as client:
+            with pytest.raises(ApiTimeoutError):
+                await client.post("/charges", json={"amount": 100})
+
+        assert call_count == 1
+
+    @respx.mock
+    async def test_api_client_can_explicitly_retry_post(self) -> None:
+        """Non-idempotent methods can opt in when the endpoint supports safe retries."""
+        call_count = 0
+
+        def timeout_side_effect(request: httpx.Request) -> httpx.Response:
+            nonlocal call_count
+            call_count += 1
+            raise httpx.TimeoutException("timeout", request=request)
+
+        respx.post("https://flaky.example.com/charges").mock(side_effect=timeout_side_effect)
+
+        async with ApiClient(
+            "https://flaky.example.com",
+            max_retries=3,
+            retry_delay=0.01,
+            retry_non_idempotent=True,
+        ) as client:
+            with pytest.raises(ApiTimeoutError):
+                await client.post("/charges", json={"amount": 100})
+
+        assert call_count == 3
+
 
 @pytest.mark.api
 class TestRespxReqResIntercept:

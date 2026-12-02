@@ -17,12 +17,16 @@ git clone https://github.com/MateuszMagiera/DemoPlaywright.git
 cd DemoPlaywright
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
 .\.venv\Scripts\python.exe -m playwright install chromium
 Copy-Item .env.example .env
 ```
 
 In Linux CI, `playwright install --with-deps chromium` also installs system browser libraries.
-Direct dependencies are pinned in `pyproject.toml`; transitive dependencies are not locked.
+Installations are pinned by `requirements.lock`, including transitive dependencies. To refresh
+the lock after changing `pyproject.toml`, install pip-tools and run
+`python -m pip install pip-tools`, then
+`python -m piptools compile --extra dev --generate-hashes pyproject.toml -o requirements.lock`.
 Pact is pinned to 2.3.3 because these examples use its legacy API. Its v3 migration remains
 future work. The Pact wheel provides platform-specific tooling; use a supported 64-bit platform.
 
@@ -61,6 +65,15 @@ of a provider we own or deploy. ReqRes may change its responses, require credent
 rate limits; DemoQA and JSONPlaceholder are also external dependencies. Failures in those checks
 do not necessarily indicate a framework defect.
 
+The API client retries transient failures for idempotent HTTP methods by default. POST and PATCH
+are not retried unless `retry_non_idempotent=True` is explicitly selected for an endpoint where
+repeating the request is safe.
+
+The test strategy separates deterministic unit/mocked and consumer-contract checks from live
+integration against public demo services. Mocked cases cover auth, boundary/error responses, and
+transient failures; live checks demonstrate browser/API/provider integration, but are not evidence
+of coverage for a production application owned by this project.
+
 Markers distinguish `live`, `functional`, `api`, `contract`, `smoke`, `regression`, and `slow`
 tests. The marker names for performance, security, accessibility, visual, and AI tests are
 reserved; they do not imply those suites are implemented.
@@ -91,14 +104,17 @@ Generated reports, logs, and pacts are not committed.
 
 ## CI
 
-The [test workflow](.github/workflows/tests.yml) runs quality checks, deterministic tests on
-Windows and Linux, a Pact consumer/provider sequence, the DemoQA browser suite, and live API
-tests as separate jobs. Reports are uploaded even when a test job fails. On successful pushes
-to `main` or `master`, the browser suite's Allure report is deployed to GitHub Pages if Pages is
-configured for GitHub Actions. The pytest-html report remains available at `pytest-html/` under
-the Pages site. The published report covers only the latest successful browser run, not the
-other jobs or historical trends. Failed runs retain their diagnostics as workflow artifacts.
-Live jobs can fail when their external targets are unavailable.
+The [test workflow](.github/workflows/tests.yml) is the pull-request gate: quality checks and
+deterministic tests run on Windows and Linux, including mocked API tests, browser-fixture
+regressions, and the Pact consumer contract. It does not depend on public services.
+The [live-checks workflow](.github/workflows/live-checks.yml) runs the DemoQA browser suite,
+JSONPlaceholder API checks, and ReqRes provider verification on pushes to `main`/`master`, weekly,
+or manually. Those checks can fail when external targets are unavailable and are reported
+separately from pull-request validation. Reports are uploaded even when a live test job fails.
+On successful pushes to `main` or `master`, the browser suite's Allure report is deployed to
+GitHub Pages if Pages is configured for GitHub Actions. The pytest-html report remains available
+at `pytest-html/` under the Pages site. The published report covers only the latest successful
+browser run, not the other jobs or historical trends.
 
 GitHub Pages is public for this repository. Allure results can include captured output and
 attachments, so do not publish secrets or sensitive test data in them.

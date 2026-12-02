@@ -1,1 +1,1 @@
--e .[dev]
+-r requirements.lock
