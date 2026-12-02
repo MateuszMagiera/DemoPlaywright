@@ -30,6 +30,8 @@ dev = [
     "jsonschema==4.26.0",
     "pact-python==2.3.3",
     "requests==2.34.2",
+    "boto3==1.44.18",
+    "moto[s3,sqs]==5.2.6",
 ]
 
 [tool.setuptools.packages.find]

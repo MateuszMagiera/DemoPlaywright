@@ -38,6 +38,9 @@ Run from the repository root, using the virtual environment's Python:
 # Deterministic API tests; no public services or browser required
 .\.venv\Scripts\python.exe -m pytest tests\api -m "not live"
 
+# Offline AWS service examples; no AWS account or browser required
+.\.venv\Scripts\python.exe -m pytest tests\aws
+
 # Browser fixture and artifact regression tests (local Chromium required)
 .\.venv\Scripts\python.exe -m pytest tests\test_framework.py
 .\.venv\Scripts\python.exe -m pytest tests\test_contract_validation.py tests\test_notifier.py
@@ -77,6 +80,35 @@ of coverage for a production application owned by this project.
 Markers distinguish `live`, `functional`, `api`, `contract`, `smoke`, `regression`, and `slow`
 tests. The marker names for performance, security, accessibility, visual, and AI tests are
 reserved; they do not imply those suites are implemented.
+
+### Offline AWS examples
+
+The examples in `src\aws_examples.py` and `tests\aws` demonstrate a small integration for
+each of S3, SQS, and DynamoDB: store and read an object, send/receive/delete a message, and
+put/read an item. The example functions receive SDK clients or a table from the caller;
+they do not create an AWS connection on import. They are illustrative test code, not tests
+of an existing AWS-backed application.
+
+[Moto](https://docs.getmoto.org/en/latest/docs/getting_started.html) supplies isolated,
+in-process mock resources for each test. [botocore Stubber](https://docs.aws.amazon.com/botocore/latest/reference/stubber.html)
+simulates specific errors and checks the requests. Both, as well as boto3, are Apache 2.0
+licensed. The DynamoDB example uses operations supported by Moto's base installation; the
+DynamoDB extra is not needed for those operations, so its Docker dependency is not in the lock.
+No Docker daemon, AWS account, cloud resources, or AWS budget is needed to run these tests.
+Installing the project dependencies still requires access to a package source.
+
+The AWS test fixtures supply dummy credentials, isolate inherited AWS configuration, disable
+instance metadata lookup, start Moto before creating clients, and block Python socket access
+while each AWS test runs. A regression test checks that an unmocked SDK request is blocked.
+This is an in-process test safeguard, not an operating-system firewall: it does not protect
+other processes or code run outside `tests\aws`. Never use real credentials in the examples.
+
+Moto does not reproduce every AWS operation or behavior. Passing these tests does not verify
+real IAM permissions, resource configuration, production performance, or AWS integration
+behavior. Check Moto's [S3](https://docs.getmoto.org/en/latest/docs/services/s3.html),
+[SQS](https://docs.getmoto.org/en/latest/docs/services/sqs.html), and
+[DynamoDB](https://docs.getmoto.org/en/latest/docs/services/dynamodb.html) coverage when
+adding examples. No live AWS tests are configured.
 
 ## Configuration and reports
 
@@ -136,7 +168,9 @@ hosted usage is implied.
 
 The [test workflow](.github/workflows/tests.yml) is the pull-request gate: quality checks and
 deterministic tests run on Windows and Linux, including mocked API tests, browser-fixture
-regressions, and the Pact consumer contract. It does not depend on public services.
+regressions, offline AWS examples, and the Pact consumer contract. It does not depend on public
+services. The AWS tests use the existing jobs rather than adding runners; GitHub Actions runner
+minutes and artifact storage remain subject to the account's usage limits and billing.
 The [live-checks workflow](.github/workflows/live-checks.yml) runs the DemoQA browser suite,
 JSONPlaceholder API checks, and ReqRes provider verification on pushes to `main`/`master`, weekly,
 or manually. Those checks can fail when external targets are unavailable and are reported
