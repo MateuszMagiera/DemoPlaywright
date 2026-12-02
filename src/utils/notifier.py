@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import urllib.parse
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 
 class SlackNotifier:
@@ -18,6 +22,9 @@ class SlackNotifier:
         url = webhook_url or self.webhook_url
         if not url:
             return False
+        parsed_url = urllib.parse.urlsplit(url)
+        if parsed_url.scheme != "https" or not parsed_url.hostname:
+            raise ValueError("Slack webhook URL must be an absolute HTTPS URL")
 
         payload = {"text": message}
         data = json.dumps(payload).encode("utf-8")
@@ -29,9 +36,11 @@ class SlackNotifier:
         )
 
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            # The URL is restricted to HTTPS above.
+            with urllib.request.urlopen(request, timeout=10) as response:  # nosec B310
                 return response.status < 400
-        except Exception:
+        except (OSError, ValueError) as exc:
+            logger.warning("Could not send Slack notification (%s)", type(exc).__name__)
             return False
 
     def send_summary(

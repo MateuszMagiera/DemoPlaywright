@@ -50,13 +50,18 @@ def pytest_runtest_logreport(report: pytest.CollectReport | pytest.TestReport) -
             status,
             duration_ms,
         )
-    elif report.when == "setup" and report.outcome == "skipped":
-        _STATS["skipped"] += 1
-        logger.info("pytest_report | test_name=%s status=skipped duration_ms=0", report.nodeid)
+    elif report.when == "setup" and report.outcome in {"skipped", "failed"}:
+        _STATS[report.outcome] += 1
+        logger.info("pytest_report | test_name=%s status=%s", report.nodeid, report.outcome)
+    elif report.when == "teardown" and report.failed:
+        _STATS["failed"] += 1
+        logger.info("pytest_report | test_name=%s status=teardown_failed", report.nodeid)
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Print a concise summary table when the session ends."""
+    if hasattr(session.config, "workerinput"):
+        return
     if _SESSION_START is None:
         duration = 0.0
     else:

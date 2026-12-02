@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from typing import Generator
+from uuid import uuid4
 
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Page, Playwright, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Error, Page, Playwright, sync_playwright
 
 from src.config import Settings, get_settings
 from src.logging_config import get_logger
@@ -21,14 +23,6 @@ def pytest_configure(config: pytest.Config) -> None:
     Path("reports/allure-results").mkdir(parents=True, exist_ok=True)
     Path("reports/screenshots").mkdir(parents=True, exist_ok=True)
     Path("reports/traces").mkdir(parents=True, exist_ok=True)
-
-    config.option.htmlpath = "reports/report.html"
-    config.option.self_contained_html = True
-
-    css_files = getattr(config.option, "css", None) or []
-    if "reports/custom.css" not in css_files:
-        css_files = [*css_files, "reports/custom.css"]
-        config.option.css = css_files
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -81,20 +75,50 @@ def context(
     if settings.tracing != "off":
         context.tracing.start(screenshots=True, snapshots=True, sources=True)
 
+    videos = []
+    if settings.video != "off":
+        context.on("page", lambda page: videos.append(page.video))
+
     yield context
 
-    # ── teardown ──────────────────────────────────────────────────────────────
-    _stop_tracing(context, settings)
-    _attach_failure_video(context, request)
+    failed = any(
+        getattr(getattr(request.node, f"rep_{phase}", None), "failed", False)
+        for phase in ("setup", "call")
+    )
+    keep_trace = settings.tracing == "on" or (settings.tracing == "retain-on-failure" and failed)
+    if settings.tracing != "off":
+        if keep_trace:
+            path = Path("reports/traces") / f"{uuid4().hex}.zip"
+            context.tracing.stop(path=str(path))
+            import allure
+
+            allure.attach.file(
+                str(path), name="playwright_trace", attachment_type="application/zip"
+            )
+        else:
+            context.tracing.stop()
     context.close()
+    keep_video = settings.video == "on" or (settings.video == "retain-on-failure" and failed)
+    if keep_video:
+        import allure
+
+        video_dir = Path("reports/videos")
+        video_dir.mkdir(parents=True, exist_ok=True)
+    for video in videos:
+        if video is not None:
+            if keep_video:
+                path = video_dir / f"{uuid4().hex}.webm"
+                video.save_as(path)
+                allure.attach.file(str(path), name="playwright_video", attachment_type="video/webm")
+            video.delete()
 
 
 @pytest.fixture
-def page(context: BrowserContext) -> Generator[Page, None, None]:
+def page(context: BrowserContext, request: pytest.FixtureRequest) -> Generator[Page, None, None]:
     """Function-scoped page — one page per test with auto-screenshot on failure."""
     page = context.new_page()
+    request.node._artifact_page = page
     yield page
-    page.close()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -119,6 +143,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):  # type
     """Capture screenshot on test failure and attach to HTML / Allure report."""
     outcome = yield
     report = outcome.get_result()
+    setattr(item, f"rep_{report.when}", report)
 
     if report.when == "call":
         logger.info(
@@ -128,88 +153,36 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):  # type
             int(report.duration * 1000),
         )
 
-    if report.when == "call" and report.failed:
-        _capture_failure_screenshot(item)
+    if report.when in {"setup", "call"} and report.failed:
+        _capture_failure_screenshot(item, report)
 
 
-def _capture_failure_screenshot(item: pytest.Item) -> None:
+def _capture_failure_screenshot(item: pytest.Item, report: pytest.TestReport) -> None:
     """Save screenshot and attach to available reports."""
-    page: Page | None = item.funcargs.get("page")  # type: ignore[assignment]
+    page: Page | None = getattr(item, "_artifact_page", None)
     if page is None:
         return
+    if page.is_closed():
+        logger.warning("Cannot capture screenshot for %s: page is closed", item.nodeid)
+        return
 
-    screenshots_dir = Path("reports/screenshots")
+    screenshots_dir = Path(get_settings().screenshots_dir)
     screenshots_dir.mkdir(parents=True, exist_ok=True)
 
-    safe_name = item.nodeid.replace("/", "_").replace("::", "__").replace(" ", "_")
-    screenshot_path = screenshots_dir / f"{safe_name}.png"
-    page.screenshot(path=str(screenshot_path), full_page=True)
-
-    # Attach to pytest-html
+    screenshot_path = screenshots_dir / f"{uuid4().hex}.png"
     try:
-        extras = item.funcargs.get("extra")  # provided by pytest-html plugin
-        if extras is not None:
-            from pytest_html import extras as html_extras  # type: ignore[import]
-
-            extras.append(html_extras.image(str(screenshot_path)))
-    except Exception:
-        pass
-
-    # Attach to Allure
-    try:
-        import allure
-
-        allure.attach.file(
-            str(screenshot_path),
-            name="screenshot_on_failure",
-            attachment_type=allure.attachment_type.PNG,
-        )
-    except Exception:
-        pass
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Helpers
-# ──────────────────────────────────────────────────────────────────────────────
-
-
-def _stop_tracing(context: BrowserContext, settings: Settings) -> None:
-    """Save trace if tracing is enabled."""
-    if settings.tracing == "off":
-        return
-    traces_dir = Path("reports/traces")
-    traces_dir.mkdir(parents=True, exist_ok=True)
-    trace_path = traces_dir / "trace.zip"
-    context.tracing.stop(path=str(trace_path))
-
-
-def _attach_failure_video(context: BrowserContext, request: pytest.FixtureRequest) -> None:
-    """Attach a Playwright video artifact to Allure when a test fails."""
-    rep_call = getattr(request.node, "rep_call", None)
-    if rep_call is None or not getattr(rep_call, "failed", False):
+        page.screenshot(path=str(screenshot_path), full_page=True)
+    except Error:
+        logger.exception("Could not capture screenshot for %s", item.nodeid)
         return
 
-    try:
-        import allure
+    import allure
+    from pytest_html import extras as html_extras
 
-        for page in context.pages:
-            video = getattr(page, "video", None)
-            if video is None:
-                continue
-            try:
-                video_path = video.path()
-            except Exception:
-                continue
-            if Path(video_path).exists():
-                attachment_type = getattr(allure.attachment_type, "WEBM", None)
-                if attachment_type is None:
-                    allure.attach.file(str(video_path), name="video_on_failure")
-                else:
-                    allure.attach.file(
-                        str(video_path),
-                        name="video_on_failure",
-                        attachment_type=attachment_type,
-                    )
-                break
-    except Exception:
-        pass
+    image = base64.b64encode(screenshot_path.read_bytes()).decode("ascii")
+    report.extras = [*getattr(report, "extras", []), html_extras.png(image)]
+    allure.attach.file(
+        str(screenshot_path),
+        name="screenshot_on_failure",
+        attachment_type=allure.attachment_type.PNG,
+    )

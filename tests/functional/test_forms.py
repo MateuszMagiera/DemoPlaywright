@@ -9,6 +9,8 @@ from src.pages.forms.checkbox_page import CheckBoxPage
 from src.pages.forms.radio_button_page import RadioButtonPage
 from src.pages.forms.text_box_page import TextBoxFormData, TextBoxPage
 
+pytestmark = [pytest.mark.functional, pytest.mark.live]
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Test data
 # ──────────────────────────────────────────────────────────────────────────────
@@ -145,7 +147,7 @@ class TestCheckBox:
         with allure.step("Get selected items"):
             selected = checkbox_page.get_selected_items()
         with allure.step("Check that at least one item is selected"):
-            assert len(selected) > 0, "At least one item should be selected"
+            assert {"home", "desktop", "documents", "downloads"} <= set(selected)
 
     def test_expand_all_reveals_nodes(self, checkbox_page: CheckBoxPage) -> None:
         """Expanding all nodes should make child items (Desktop, Documents) visible."""
@@ -178,7 +180,7 @@ class TestCheckBox:
         with allure.step("Get selected items"):
             selected = checkbox_page.get_selected_items()
         with allure.step("Check that some items are selected"):
-            assert len(selected) > 0, "Some items should be selected after checking Desktop"
+            assert "desktop" in selected
 
 
 # ──────────────────────────────────────────────────────────────────────────────

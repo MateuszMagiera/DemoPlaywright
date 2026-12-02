@@ -22,7 +22,7 @@ class TextBoxFormData:
 class TextBoxPage(BasePage):
     """Page object for the DemoQA Text Box form page."""
 
-    URL = "https://demoqa.com/text-box"
+    URL = "/text-box"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _FULL_NAME_INPUT = "#userName"

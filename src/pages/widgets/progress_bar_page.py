@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class ProgressBarPage(BasePage):
     """Page object for the DemoQA Progress Bar widget page."""
 
-    URL = "https://demoqa.com/progress-bar"
+    URL = "/progress-bar"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _START_STOP_BUTTON = "#startStopButton"

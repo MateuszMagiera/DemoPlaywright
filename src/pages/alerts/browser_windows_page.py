@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class BrowserWindowsPage(BasePage):
     """Page object for the DemoQA Browser Windows page."""
 
-    URL = "https://demoqa.com/browser-windows"
+    URL = "/browser-windows"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _NEW_TAB_BTN = "#tabButton"

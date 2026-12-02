@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class CheckBoxPage(BasePage):
     """Page object for the DemoQA Check Box page (uses rc-tree widget)."""
 
-    URL = "https://demoqa.com/checkbox"
+    URL = "/checkbox"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _HOME_CHECKBOX = "span.rc-tree-checkbox[aria-label='Select Home']"
@@ -31,7 +31,6 @@ class CheckBoxPage(BasePage):
                 break
             # Click first closed switcher only, then re-query
             self.page.locator(self._CLOSED_SWITCHER).first.click(timeout=2000)
-            self.page.wait_for_timeout(200)
 
     def collapse_all(self) -> None:
         """Collapse all tree nodes one at a time, re-querying DOM between each click."""
@@ -41,7 +40,6 @@ class CheckBoxPage(BasePage):
             if count == 0:
                 break
             self.page.locator(open_switcher).first.click(timeout=2000)
-            self.page.wait_for_timeout(200)
 
     def check_home(self) -> None:
         """Check the top-level 'Home' checkbox (selects all)."""

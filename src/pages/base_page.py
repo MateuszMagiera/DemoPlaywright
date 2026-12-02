@@ -7,13 +7,15 @@ from typing import Any
 
 from playwright.sync_api import Locator, Page
 
+from src.config import get_settings
+
 
 class BasePage:
     """Base class providing common helpers for all Page Objects.
 
     Usage:
         class MyPage(BasePage):
-            URL = "https://example.com/my-page"
+            URL = "/my-page"
     """
 
     URL: str = ""
@@ -24,9 +26,8 @@ class BasePage:
     # ── Navigation ────────────────────────────────────────────────────────────
 
     def navigate(self) -> None:
-        """Navigate to this page's URL and wait for network to idle."""
-        self.page.goto(self.URL)
-        self.page.wait_for_load_state("networkidle")
+        """Navigate to this page on the configured target."""
+        self.page.goto(f"{get_settings().base_url.rstrip('/')}/{self.URL.lstrip('/')}")
 
     def get_title(self) -> str | Any:
         """Return the current page title."""
@@ -39,7 +40,6 @@ class BasePage:
     def reload(self) -> None:
         """Reload the current page."""
         self.page.reload()
-        self.page.wait_for_load_state("networkidle")
 
     # ── Element helpers (all with built-in waits) ─────────────────────────────
 

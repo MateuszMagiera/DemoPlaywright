@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class RadioButtonPage(BasePage):
     """Page object for the DemoQA Radio Button page."""
 
-    URL = "https://demoqa.com/radio-button"
+    URL = "/radio-button"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _YES_RADIO = "label[for='yesRadio']"

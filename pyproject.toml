@@ -7,24 +7,33 @@ name = "demo-playwright"
 version = "0.1.0"
 description = "QA showcase: Playwright + Python + AI agents + security + performance"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12,<3.13"
 dependencies = []
 
 [project.optional-dependencies]
 dev = [
-    "ruff>=0.4.0",
-    "pre-commit>=3.0.0",
-    "pytest>=8.0.0",
-    "playwright>=1.44.0",
-    "pytest-playwright>=0.5.0",
-    "pytest-xdist>=3.5.0",
-    "pytest-html>=4.0.0",
-    "allure-pytest>=2.13.0",
-    "pydantic>=2.0.0",
-    "pydantic-settings>=2.0.0",
-    "python-dotenv>=1.0.0",
-    "mypy>=1.8.0",
+    "ruff==0.15.18",
+    "pre-commit==4.6.0",
+    "pytest==9.1.1",
+    "playwright==1.61.0",
+    "pytest-playwright==0.8.0",
+    "pytest-xdist==3.8.0",
+    "pytest-html==4.2.0",
+    "allure-pytest==2.16.0",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.14.2",
+    "python-dotenv==1.2.2",
+    "mypy==2.1.0",
+    "httpx==0.28.1",
+    "respx==0.23.1",
+    "pytest-asyncio==1.4.0",
+    "jsonschema==4.26.0",
+    "pact-python==2.3.3",
+    "requests==2.34.2",
 ]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
 
 # ─── pytest ───────────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
@@ -49,6 +58,8 @@ markers = [
     "accessibility: WCAG accessibility tests",
     "visual: visual regression tests",
     "ai: AI model evaluation tests (requires Ollama)",
+    "live: requires an external service",
+    "contract: Pact consumer or provider tests",
 ]
 
 # ─── mypy ─────────────────────────────────────────────────────────────────────
@@ -62,7 +73,7 @@ exclude = [".venv", "tests"]
 # ─── ruff ─────────────────────────────────────────────────────────────────────
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = [

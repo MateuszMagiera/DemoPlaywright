@@ -6,34 +6,47 @@ the real ReqRes API satisfies all defined interactions.
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 import pytest
 from pact import Verifier  # type: ignore[import]
 
-PACT_FILE = Path(__file__).parents[2] / "pacts" / "MyApp-ReqRes.json"
+PACT_FILE = (
+    Path(os.environ.get("PACT_DIR", Path(__file__).parents[2] / "pacts")) / "myapp-reqres.json"
+)
 PROVIDER_BASE_URL = "https://reqres.in"
 
 
 @pytest.mark.api
+@pytest.mark.live
+@pytest.mark.contract
 class TestUserProviderVerification:
     """Verify the real ReqRes API against our consumer pact contract."""
 
     def test_provider_satisfies_consumer_pact(self) -> None:
         """Run Pact verifier against the real ReqRes provider."""
-        if not PACT_FILE.exists():
-            pytest.skip(
-                f"Pact file not found at {PACT_FILE}. "
-                "Run consumer tests first to generate the pact file."
-            )
+        assert PACT_FILE.exists(), f"Pact file not found at {PACT_FILE}. Run consumer tests first."
+        pact = json.loads(PACT_FILE.read_text(encoding="utf-8"))
+        interactions = {interaction["description"] for interaction in pact["interactions"]}
+        assert interactions == {
+            "a GET request for user 1",
+            "a GET request for non-existent user",
+            "a POST request to /users",
+            "a DELETE request for user 2",
+        }, "Pact is incomplete; run the entire consumer test module first."
 
         verifier = Verifier(
             provider="ReqRes",
             provider_base_url=PROVIDER_BASE_URL,
         )
+        log_dir = Path("reports/pact")
+        log_dir.mkdir(parents=True, exist_ok=True)
         output, _ = verifier.verify_pacts(
             str(PACT_FILE),
             verbose=False,
+            log_dir=str(log_dir),
         )
         assert output == 0, (
             f"Pact verification failed. ReqRes does not satisfy consumer contract.\n"

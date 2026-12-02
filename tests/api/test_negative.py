@@ -16,6 +16,7 @@ from tests.api.conftest import assert_response
 
 @pytest.mark.api
 @pytest.mark.regression
+@pytest.mark.live
 class TestNotFound:
     """Tests for resources that do not exist (404)."""
 
@@ -50,6 +51,7 @@ class TestNotFound:
 
 @pytest.mark.api
 @pytest.mark.regression
+@pytest.mark.live
 class TestBoundaryInputs:
     """Boundary and edge case inputs for JSONPlaceholder API."""
 

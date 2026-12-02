@@ -79,7 +79,7 @@ class TestMockedLoginFlow:
         respx.post(f"{AUTH_BASE}/login").mock(
             return_value=httpx.Response(200, json={"token": FAKE_TOKEN})
         )
-        respx.get(f"{AUTH_BASE}/profile").mock(
+        profile_route = respx.get(f"{AUTH_BASE}/profile").mock(
             return_value=httpx.Response(200, json={"id": 1, "email": "user@test.com"})
         )
 
@@ -98,6 +98,7 @@ class TestMockedLoginFlow:
 
         assert_response(profile_resp, status=200)
         assert profile_resp.json()["email"] == "user@test.com"
+        assert profile_route.calls.last.request.headers["Authorization"] == f"Bearer {FAKE_TOKEN}"
 
     @respx.mock
     async def test_register_returns_id_and_token(self) -> None:
@@ -141,7 +142,7 @@ class TestMockedLoginFlow:
     @respx.mock
     async def test_clear_token_removes_auth_header(self) -> None:
         """After clearing the token, Authorization header is no longer sent."""
-        respx.get(f"{AUTH_BASE}/public").mock(
+        public_route = respx.get(f"{AUTH_BASE}/public").mock(
             return_value=httpx.Response(200, json={"public": True})
         )
         async with ApiClient(AUTH_BASE) as client:
@@ -149,6 +150,7 @@ class TestMockedLoginFlow:
             client.clear_auth_token()
             response = await client.get("/public")
         assert_response(response, status=200)
+        assert "Authorization" not in public_route.calls.last.request.headers
 
 
 # ──────────────────────────────────────────────────────────────────────────────

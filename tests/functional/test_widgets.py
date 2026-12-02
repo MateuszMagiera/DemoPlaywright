@@ -8,6 +8,8 @@ from src.pages.widgets.progress_bar_page import ProgressBarPage
 from src.pages.widgets.slider_page import SliderPage
 from src.pages.widgets.tabs_page import TabsPage
 
+pytestmark = [pytest.mark.functional, pytest.mark.live]
+
 
 class TestSlider:
     """Tests for the Slider widget on DemoQA."""
@@ -55,15 +57,20 @@ class TestProgressBar:
         """After reaching 100%, clicking Reset should return value to 0."""
         progress_bar_page.start()
         progress_bar_page.wait_until_complete(timeout=20_000)
+        # DemoQA clears its 100 ms timer one tick after the bar first displays 100%.
+        progress_bar_page.page.wait_for_timeout(250)
         progress_bar_page.reset()
 
         assert progress_bar_page.get_value() == 0
+        progress_bar_page.page.wait_for_timeout(250)
+        assert progress_bar_page.get_value() == 0, "Progress should remain stopped after reset"
 
     def test_stop_pauses_progress(self, progress_bar_page: ProgressBarPage) -> None:
         """Stopping mid-way should freeze the progress bar value."""
         progress_bar_page.start()
-        # Let it advance a bit
-        progress_bar_page.page.wait_for_timeout(1_500)
+        progress_bar_page.page.wait_for_function(
+            "Number(document.querySelector('#progressBar .progress-bar').getAttribute('aria-valuenow')) > 0"
+        )
         progress_bar_page.stop()
 
         value_after_stop = progress_bar_page.get_value()
@@ -98,7 +105,7 @@ class TestTabs:
         # 'what' is default, no click needed
 
         content = tabs_page.get_panel_content(tab)
-        assert len(content) > 0, f"Panel '{tab}' should have content"
+        assert keyword in content, f"Panel '{tab}' should contain {keyword!r}"
 
     def test_more_tab_is_disabled(self, tabs_page: TabsPage) -> None:
         """The 'More' tab should be disabled on the DemoQA page."""

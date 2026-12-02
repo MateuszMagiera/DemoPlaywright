@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class AlertsPage(BasePage):
     """Page object for the DemoQA Alerts page."""
 
-    URL = "https://demoqa.com/alerts"
+    URL = "/alerts"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _SIMPLE_ALERT_BTN = "#alertButton"

@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class TabsPage(BasePage):
     """Page object for the DemoQA Tabs widget page."""
 
-    URL = "https://demoqa.com/tabs"
+    URL = "/tabs"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _TAB_WHAT = "#demo-tab-what"

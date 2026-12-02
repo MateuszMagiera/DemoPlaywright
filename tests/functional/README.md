@@ -20,11 +20,11 @@ pytest tests/functional/test_forms.py -v
 
 ## Test Files
 
-| File | Tests | Coverage |
-|------|-------|----------|
-| `test_forms.py` | 16 | TextBox, CheckBox, RadioButton |
-| `test_widgets.py` | 15 | Slider, ProgressBar, Tabs |
-| `test_alerts.py` | 8 | Alerts, Confirm, Prompt, Browser Windows |
+| File | Coverage |
+|------|----------|
+| `test_forms.py` | TextBox, CheckBox, RadioButton |
+| `test_widgets.py` | Slider, ProgressBar, Tabs |
+| `test_alerts.py` | Alerts, Confirm, Prompt, Browser Windows |
 
 ## Adding a New Test
 

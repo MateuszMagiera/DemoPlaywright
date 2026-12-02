@@ -6,40 +6,47 @@ Generated pact files are saved to the pacts/ directory.
 
 from __future__ import annotations
 
+import os
+import shutil
+import socket
 from pathlib import Path
 
 import pytest
 import requests
 from pact import Consumer, Like, Provider  # type: ignore[import]
 
-PACT_DIR = Path(__file__).parents[2] / "pacts"
-PACT_DIR.mkdir(exist_ok=True)
-
-PACT_MOCK_HOST = "localhost"
-PACT_MOCK_PORT = 1234
-PACT_MOCK_URL = f"http://{PACT_MOCK_HOST}:{PACT_MOCK_PORT}"
+PACT_DIR = Path(os.environ.get("PACT_DIR", Path(__file__).parents[2] / "pacts"))
 
 
 @pytest.fixture(scope="module")
-def pact():  # type: ignore[no-untyped-def]
+def pact(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-def]
     """Create and manage the Pact consumer/provider pair."""
+    pact_dir = tmp_path_factory.mktemp("pacts")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
     pact = Consumer("MyApp").has_pact_with(
         Provider("ReqRes"),
-        host_name=PACT_MOCK_HOST,
-        port=PACT_MOCK_PORT,
-        pact_dir=str(PACT_DIR),
+        host_name="127.0.0.1",
+        port=port,
+        log_dir=str(pact_dir),
+        pact_dir=str(pact_dir),
     )
     pact.start_service()
-    yield pact
+    yield pact, f"http://127.0.0.1:{port}"
     pact.stop_service()
+    PACT_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(pact_dir / "myapp-reqres.json", PACT_DIR / "myapp-reqres.json")
 
 
 @pytest.mark.api
+@pytest.mark.contract
 class TestUserConsumerPact:
     """Consumer contracts — what MyApp expects from the ReqRes provider."""
 
     def test_get_existing_user(self, pact) -> None:  # type: ignore[no-untyped-def]
         """GET /users/1 returns a user object with required fields."""
+        pact, url = pact
         expected_user = {
             "data": Like(
                 {
@@ -60,7 +67,7 @@ class TestUserConsumerPact:
         )
 
         with pact:
-            response = requests.get(f"{PACT_MOCK_URL}/api/users/1", timeout=5)
+            response = requests.get(f"{url}/api/users/1", timeout=5)
 
         assert response.status_code == 200
         body = response.json()
@@ -69,6 +76,7 @@ class TestUserConsumerPact:
 
     def test_get_missing_user(self, pact) -> None:  # type: ignore[no-untyped-def]
         """GET /users/9999 returns 404 for a non-existent user."""
+        pact, url = pact
         (
             pact.given("user 9999 does not exist")
             .upon_receiving("a GET request for non-existent user")
@@ -77,12 +85,13 @@ class TestUserConsumerPact:
         )
 
         with pact:
-            response = requests.get(f"{PACT_MOCK_URL}/api/users/9999", timeout=5)
+            response = requests.get(f"{url}/api/users/9999", timeout=5)
 
         assert response.status_code == 404
 
     def test_create_user(self, pact) -> None:  # type: ignore[no-untyped-def]
         """POST /users creates a new user and returns 201 with id and createdAt."""
+        pact, url = pact
         request_body = {"name": "Contract Tester", "job": "QA"}
         expected_response = {
             "id": Like("123"),
@@ -105,7 +114,7 @@ class TestUserConsumerPact:
 
         with pact:
             response = requests.post(
-                f"{PACT_MOCK_URL}/api/users",
+                f"{url}/api/users",
                 json=request_body,
                 headers={"Content-Type": "application/json"},
                 timeout=5,
@@ -118,6 +127,7 @@ class TestUserConsumerPact:
 
     def test_delete_user(self, pact) -> None:  # type: ignore[no-untyped-def]
         """DELETE /users/2 returns 204 No Content."""
+        pact, url = pact
         (
             pact.given("user 2 exists")
             .upon_receiving("a DELETE request for user 2")
@@ -126,6 +136,6 @@ class TestUserConsumerPact:
         )
 
         with pact:
-            response = requests.delete(f"{PACT_MOCK_URL}/api/users/2", timeout=5)
+            response = requests.delete(f"{url}/api/users/2", timeout=5)
 
         assert response.status_code == 204

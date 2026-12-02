@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from playwright.sync_api import expect
 
 from src.pages.alerts.alerts_page import AlertsPage
 from src.pages.alerts.browser_windows_page import BrowserWindowsPage
+
+pytestmark = [pytest.mark.functional, pytest.mark.live]
 
 
 class TestAlerts:
@@ -47,14 +50,7 @@ class TestAlerts:
         """Dismissing a Prompt dialog should not display any result text."""
         alerts_page.dismiss_dialog()
         alerts_page.click_prompt()
-        alerts_page.page.wait_for_timeout(500)
-        # When dismissed, the result element either doesn't appear or is empty
-        result_locator = alerts_page.page.locator(alerts_page._PROMPT_RESULT)
-        if result_locator.is_visible():
-            result_text = result_locator.inner_text().strip()
-            # It may show "You entered: null" or be empty — no user input should appear
-            assert "Hello Playwright" not in result_text
-        # Passing if element is invisible — dismiss showed no input
+        expect(alerts_page.page.locator(alerts_page.PROMPT_RESULT)).to_have_count(0)
 
 
 class TestBrowserWindows:

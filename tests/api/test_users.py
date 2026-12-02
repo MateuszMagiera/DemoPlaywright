@@ -13,6 +13,8 @@ from src.api.base_client import ApiClient
 from src.models.post import CreatePostResponse, Post
 from tests.api.conftest import assert_response, assert_response_schema
 
+pytestmark = pytest.mark.live
+
 # ──────────────────────────────────────────────────────────────────────────────
 # List / Read
 # ──────────────────────────────────────────────────────────────────────────────

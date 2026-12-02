@@ -10,7 +10,7 @@ from src.pages.base_page import BasePage
 class SliderPage(BasePage):
     """Page object for the DemoQA Slider widget page."""
 
-    URL = "https://demoqa.com/slider"
+    URL = "/slider"
 
     # ── Locators ──────────────────────────────────────────────────────────────
     _SLIDER_INPUT = "input[type='range']"
