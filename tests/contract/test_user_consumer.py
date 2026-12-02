@@ -13,9 +13,20 @@ from pathlib import Path
 
 import pytest
 import requests
-from pact import Consumer, Like, Provider  # type: ignore[import]
+from pact import Consumer, Like, Pact, Provider  # type: ignore[import]
+from pact.pact import MOCK_SERVICE_PATH  # type: ignore[import]
 
 PACT_DIR = Path(os.environ.get("PACT_DIR", Path(__file__).parents[2] / "pacts"))
+
+
+def start_pact_service(pact: Pact) -> None:
+    """Start the bundled Ruby service from the same drive as its installation."""
+    original_directory = Path.cwd()
+    try:
+        os.chdir(Path(MOCK_SERVICE_PATH).resolve().parent)
+        pact.start_service()
+    finally:
+        os.chdir(original_directory)
 
 
 @pytest.fixture(scope="module")
@@ -32,7 +43,7 @@ def pact(tmp_path_factory: pytest.TempPathFactory):  # type: ignore[no-untyped-d
         log_dir=str(pact_dir),
         pact_dir=str(pact_dir),
     )
-    pact.start_service()
+    start_pact_service(pact)
     yield pact, f"http://127.0.0.1:{port}"
     pact.stop_service()
     PACT_DIR.mkdir(parents=True, exist_ok=True)
