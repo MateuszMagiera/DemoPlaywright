@@ -102,6 +102,36 @@ parallel tests. View a trace with `python -m playwright show-trace <trace.zip>`;
 Allure report with the separately installed Allure CLI (`allure serve reports\allure-results`).
 Generated reports, logs, and pacts are not committed.
 
+### Test execution metrics
+
+Every pytest session that reaches session finish writes `reports\metrics\<run-id>\metrics.json` and `summary.md`. Each
+invocation gets its own directory, including consecutive invocations in the same CI job.
+The Markdown summary is also appended to the GitHub Actions step summary when available.
+If a metrics file or step summary cannot be written, a warning is printed and the original
+pytest exit status is preserved.
+
+The versioned JSON contains session timestamps, exit status, collected and executed counts,
+outcome totals, collection-error and xdist worker-failure counts, and per-test phase results.
+`collected` counts selected test IDs; `executed` counts observed test executions, including
+incomplete executions. With xdist's `--dist=each`, each worker's execution is counted separately,
+so `executed` can exceed `collected`. A setup or teardown failure is an `error`, taking
+precedence over a call failure so that each execution has one final outcome. Expected failures
+and unexpected passes have separate outcomes, including strict unexpected passes. Runs stopped
+before all selected tests finish, interrupted sessions, collection errors, and worker failures
+are marked incomplete. An empty selection is not itself incomplete.
+
+Per-test duration is the sum of observed setup, call, and teardown report durations. The sum of
+test durations is not wall-clock time, particularly when tests run in parallel. Session duration
+is measured separately as wall-clock time. No pytest test-retry plugin is currently configured;
+retry information is marked unavailable, not zero. HTTP request retries in the API client are
+not test retries.
+
+Metrics do not include captured output, exception messages, or environment dumps. Test node IDs
+and parameter values can nevertheless contain sensitive data; avoid putting secrets in test IDs.
+Existing CI diagnostics artifacts include the metrics files, subject to GitHub's retention and
+usage limits. These are per-run artifacts, not historical trend storage, and no unlimited free
+hosted usage is implied.
+
 ## CI
 
 The [test workflow](.github/workflows/tests.yml) is the pull-request gate: quality checks and

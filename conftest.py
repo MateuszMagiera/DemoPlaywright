@@ -13,7 +13,7 @@ from playwright.sync_api import Browser, BrowserContext, Error, Page, Playwright
 from src.config import Settings, get_settings
 from src.logging_config import get_logger
 
-pytest_plugins = ["src.plugins.reporter_plugin"]
+pytest_plugins = ["src.plugins.reporter_plugin", "src.plugins.metrics_plugin"]
 
 logger = get_logger("pytest")
 
