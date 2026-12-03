@@ -9,8 +9,30 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from pact import Pact
 
-from tests.contract import test_user_provider
+from tests.contract import test_user_consumer, test_user_provider
+
+
+def test_consumer_pact_copy_uses_generated_filename(
+    tmp_path: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(test_user_consumer, "PACT_DIR", tmp_path)
+    original_copy = test_user_consumer.shutil.copy2
+
+    def copy_case_sensitive(src: Path, dst: Path) -> Path:
+        assert src.name in [entry.name for entry in src.parent.iterdir()]
+        return original_copy(src, dst)
+
+    monkeypatch.setattr(test_user_consumer.shutil, "copy2", copy_case_sensitive)
+    collection = test_user_consumer.pact_collection.__wrapped__(tmp_path_factory)
+    pacts = next(collection)
+    pact = Pact("MyApp", "ReqRes").with_specification("V3")
+    pact.upon_receiving("a request").with_request("GET", "/").will_respond_with(200)
+    pacts.append(pact)
+    with pytest.raises(StopIteration):
+        next(collection)
+    assert (tmp_path / "myapp-reqres.json").is_file()
 
 
 def test_missing_contract_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

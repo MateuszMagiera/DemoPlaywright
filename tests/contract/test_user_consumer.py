@@ -24,7 +24,7 @@ def pact_collection(tmp_path_factory: pytest.TempPathFactory) -> Iterator[list[P
         pact.write_file(pact_dir)
     if pacts:
         PACT_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(pact_dir / "myapp-reqres.json", PACT_DIR / "myapp-reqres.json")
+        shutil.copy2(pact_dir / "MyApp-ReqRes.json", PACT_DIR / "myapp-reqres.json")
 
 
 @pytest.fixture
