@@ -187,6 +187,47 @@ The [security workflow](.github/workflows/security.yml) runs Bandit and audits t
 dependency environment with pip-audit. Findings cause a failing step and are uploaded as
 artifacts; a passing scan is not a security guarantee.
 
+## Copilot agents, skills, and MCP
+
+The repository includes a small GitHub Copilot starter set:
+
+Shared repository guidance lives in [AGENTS.md](AGENTS.md), including clean-code practices and a
+Ponytail-inspired approach to making the simplest complete change. The custom agents opt in to
+repository instructions when delegated in Copilot CLI; instruction support varies by host.
+
+| Tool | Purpose | Example request |
+|---|---|---|
+| `qa-test-author` agent | Add focused tests using this project's fixtures and offline/live separation. | “Use qa-test-author to add a mocked API test for this error response.” |
+| `ci-triage` agent | Investigate a failed workflow using available logs and identify a focused reproduction. | “Use ci-triage to investigate this failed Actions run: `<run URL>`.” |
+| `commit-message` skill | Draft a message from staged changes or explain a specified existing commit. | “Use commit-message to draft a message for my staged changes.” |
+
+For an existing commit, ask “Use commit-message to explain commit `<SHA>`.” The skill reports an
+empty staged diff or an unavailable revision instead of guessing, and it does not stage, commit,
+amend, or push. Review its output before using it. To select a custom agent in Copilot CLI, restart
+the CLI after adding profiles, enter `/agent`, and choose its name; alternatively ask Copilot to
+use it explicitly. Skills can be requested by name or loaded when relevant. Availability and
+selection vary by Copilot host and version; custom agents in JetBrains IDEs are in public preview.
+
+An **agent** is a specialist role with instructions and selected tools. A **skill** is a reusable
+set of task-specific instructions and optional resources that an agent can load when needed.
+**Model Context Protocol (MCP)** is a standard for connecting Copilot to tools and data exposed by
+an MCP server; it is not itself an agent. For example, GitHub MCP can supply Actions run and job
+information for CI triage, while Playwright MCP can interact with a browser to inspect a page.
+These connections do not replace the project's own automated tests.
+
+Copilot CLI includes GitHub MCP. Copilot cloud agent includes GitHub and Playwright MCP by default:
+its GitHub access is normally read-only and scoped to this repository, and its Playwright server
+can access only localhost by default. IDE and other host configurations differ; access to private
+logs, artifacts, and external pages depends on permissions and configuration. No additional MCP
+server is configured by this repository. Tool restrictions and prompts are not a security
+sandbox: review third-party servers and skills, grant the least access needed, and avoid sending
+secrets or sensitive logs and attachments to external services.
+
+See GitHub's documentation for [custom agents](https://docs.github.com/en/copilot/concepts/customizations/custom-agents),
+[agent skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills), and
+[MCP](https://docs.github.com/en/copilot/concepts/customizations/mcp). The older Caveman documents
+and `agent-config.json` are separate reference material, not these Copilot profile definitions.
+
 ## Layout
 
 - `src\pages` — Playwright page objects for forms, widgets, alerts, and windows.
